@@ -3,7 +3,6 @@ import { useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CartContext } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
-import { submitOrder } from '../utils/telegramService';
 
 export default function CartOffcanvas() {
   const { cartItems, removeFromCart, updateQuantity, cartTotal, clearCart } =
@@ -11,7 +10,6 @@ export default function CartOffcanvas() {
   const { isLoggedIn, currentUser } = useContext(AuthContext);
   const [step, setStep] = useState('cart'); // 'cart' | 'loginRequired' | 'checkout' | 'confirmation'
   const [orderNumber, setOrderNumber] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderError, setOrderError] = useState('');
 
   // Checkout form state
@@ -26,7 +24,6 @@ export default function CartOffcanvas() {
       setStep('cart');
       setOrderNumber('');
       setOrderError('');
-      setIsSubmitting(false);
     };
     el?.addEventListener('hidden.bs.offcanvas', handler);
     return () => el?.removeEventListener('hidden.bs.offcanvas', handler);
@@ -43,49 +40,23 @@ export default function CartOffcanvas() {
     setStep(isLoggedIn ? 'checkout' : 'loginRequired');
   };
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = () => {
     // Validate form
     if (!customerName.trim() || !customerPhone.trim() || !customerAddress.trim()) {
       setOrderError('Please fill in all fields.');
       return;
     }
 
-    setIsSubmitting(true);
     setOrderError('');
-
     const newOrderNumber = `ML-${Date.now().toString().slice(-6)}`;
 
-    try {
-      await submitOrder({
-        customer: {
-          name: customerName.trim(),
-          phone: customerPhone.trim(),
-          address: customerAddress.trim(),
-        },
-        items: cartItems.map((item) => ({
-          title: item.title,
-          color: item.color || null,
-          quantity: item.quantity,
-          price: item.price,
-          image: item.image || null,
-        })),
-        total: cartTotal,
-        orderNumber: newOrderNumber,
-      });
+    setOrderNumber(newOrderNumber);
+    clearCart();
+    setStep('confirmation');
 
-      setOrderNumber(newOrderNumber);
-      clearCart();
-      setStep('confirmation');
-
-      // Reset form
-      setCustomerPhone('');
-      setCustomerAddress('');
-    } catch (error) {
-      console.error('Order submission failed:', error);
-      setOrderError(error.message || 'Failed to send order. Please try again.');
-    } finally {
-      setIsSubmitting(false);
-    }
+    // Reset form
+    setCustomerPhone('');
+    setCustomerAddress('');
   };
 
   return (
@@ -112,10 +83,6 @@ export default function CartOffcanvas() {
             <i className="fa-solid fa-circle-check text-success fa-3x mb-3"></i>
             <h5 className="fw-bold">Thank you for your order!</h5>
             <p className="text-muted mb-1">Your order has been placed successfully.</p>
-            <p className="text-muted mb-1">
-              <i className="fa-brands fa-telegram me-1"></i>
-              Order details sent to Telegram.
-            </p>
             <p className="mb-0">
               Order Number: <span className="fw-bold">{orderNumber}</span>
             </p>
@@ -236,24 +203,12 @@ export default function CartOffcanvas() {
               <button
                 className="btn gold-btn w-100 py-2 fw-bold"
                 onClick={handlePlaceOrder}
-                disabled={isSubmitting}
               >
-                {isSubmitting ? (
-                  <>
-                    <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                    Placing Order...
-                  </>
-                ) : (
-                  <>
-                    <i className="fa-brands fa-telegram me-2"></i>
-                    Place Order
-                  </>
-                )}
+                Place Order
               </button>
               <button
                 className="btn btn-outline-secondary w-100 py-2 fw-bold mt-2"
                 onClick={() => setStep('cart')}
-                disabled={isSubmitting}
               >
                 Back to Cart
               </button>
